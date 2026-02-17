@@ -1,9 +1,39 @@
 ﻿import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-class HistoryPage extends StatelessWidget {
+class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
+
+  @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  DateTime? _selectedDate;
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+
+    if (picked == null) {
+      return;
+    }
+
+    setState(() => _selectedDate = picked);
+  }
+
+  String get _selectedDateKey {
+    if (_selectedDate == null) {
+      return '';
+    }
+    return DateFormat('yyyy-MM-dd').format(_selectedDate!);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +88,9 @@ class HistoryPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Purchased tickets',
+                              _selectedDate == null
+                                  ? 'Purchased tickets'
+                                  : 'Filtered by ${DateFormat('MMM d, yyyy').format(_selectedDate!)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -82,33 +114,35 @@ class HistoryPage extends StatelessWidget {
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
-                  onTap: () {
-                    showDatePicker(
-                      context: context,
-                      initialDate: DateTime.now(),
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
-                    );
-                  },
+                  onTap: _pickDate,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 14,
                     ),
                     child: Row(
-                      children: const [
-                        Icon(
+                      children: [
+                        const Icon(
                           LucideIcons.calendarDays,
                           size: 25,
                           color: Colors.blue,
                         ),
-                        SizedBox(width: 10),
+                        const SizedBox(width: 10),
                         Text(
-                          'Go to',
-                          style: TextStyle(fontSize: 18),
+                          _selectedDate == null
+                              ? 'Go to'
+                              : DateFormat('MMM d, yyyy').format(_selectedDate!),
+                          style: const TextStyle(fontSize: 18),
                         ),
-                        Spacer(),
-                        Icon(Icons.keyboard_arrow_down),
+                        const Spacer(),
+                        if (_selectedDate == null)
+                          const Icon(Icons.keyboard_arrow_down)
+                        else
+                          IconButton(
+                            icon: const Icon(Icons.close),
+                            tooltip: 'Clear date filter',
+                            onPressed: () => setState(() => _selectedDate = null),
+                          ),
                       ],
                     ),
                   ),
@@ -126,12 +160,17 @@ class HistoryPage extends StatelessWidget {
                   child: StreamBuilder<DatabaseEvent>(
                     stream: FirebaseDatabase.instance.ref('Kapunungan/plateNum').onValue,
                     builder: (context, snapshot) {
-                      final items = _readHistoryItems(snapshot.data?.snapshot.value);
+                      final allItems = _readHistoryItems(snapshot.data?.snapshot.value);
+                      final items = _selectedDate == null
+                          ? allItems
+                          : allItems.where((item) => item.date == _selectedDateKey).toList();
 
                       if (items.isEmpty) {
-                        return const Text(
-                          'No history yet.',
-                          style: TextStyle(color: Colors.grey),
+                        return Text(
+                          _selectedDate == null
+                              ? 'No history yet.'
+                              : 'No history for $_selectedDateKey.',
+                          style: const TextStyle(color: Colors.grey),
                         );
                       }
 

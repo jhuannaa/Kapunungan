@@ -199,7 +199,7 @@ class HomePage extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                             ),
-                            onPressed: () {},
+                            onPressed: () => onNavigateToTab?.call(2),
                             child: Text(
                               'View All',
                               style: TextStyle(
@@ -212,10 +212,28 @@ class HomePage extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-
-                      const TicketItem('HUUHUG', 'Feb 1, 2025 - 02:00 PM'),
-                      const SizedBox(height: 10),
-                      const TicketItem('ABC-1234', 'Feb 1, 2025 - 10:30 AM'),
+                      StreamBuilder<DatabaseEvent>(
+                        stream: FirebaseDatabase.instance.ref('Kapunungan/plateNum').onValue,
+                        builder: (context, snapshot) {
+                          final items = _readRecentItems(snapshot.data?.snapshot.value);
+                          if (items.isEmpty) {
+                            return const Text(
+                              'No recent history yet.',
+                              style: TextStyle(color: Colors.grey),
+                            );
+                          }
+                          return Column(
+                            children: items
+                                .map(
+                                  (item) => TicketItem(
+                                    item.plateNum,
+                                    '${item.date} - ${item.time}',
+                                  ),
+                                )
+                                .toList(),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -228,6 +246,61 @@ class HomePage extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RecentItem {
+  const _RecentItem({
+    required this.key,
+    required this.plateNum,
+    required this.date,
+    required this.time,
+  });
+
+  final String key;
+  final String plateNum;
+  final String date;
+  final String time;
+}
+
+List<_RecentItem> _readRecentItems(Object? raw) {
+  if (raw is! Map) {
+    return const [];
+  }
+
+  final list = <_RecentItem>[];
+  for (final entry in raw.entries) {
+    final key = entry.key.toString();
+    final value = entry.value;
+    if (value is! Map) {
+      continue;
+    }
+
+    final plateNum = value['plateNum']?.toString() ?? '';
+    final date = value['date']?.toString() ?? '';
+    final time = value['time']?.toString() ?? '';
+    if (plateNum.isEmpty) {
+      continue;
+    }
+
+    list.add(
+      _RecentItem(
+        key: key,
+        plateNum: plateNum,
+        date: date,
+        time: time,
+      ),
+    );
+  }
+
+  list.sort((a, b) => _plateIndex(b.key).compareTo(_plateIndex(a.key)));
+  return list.take(2).toList();
+}
+
+int _plateIndex(String key) {
+  if (!key.startsWith('platenum')) {
+    return 0;
+  }
+  return int.tryParse(key.substring('platenum'.length)) ?? 0;
 }
 
 class _TicketsStatBox extends StatelessWidget {
