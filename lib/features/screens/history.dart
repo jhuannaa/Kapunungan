@@ -1,3 +1,4 @@
+﻿import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -20,7 +21,6 @@ class HistoryPage extends StatelessWidget {
           padding: EdgeInsets.all(pad),
           child: Column(
             children: [
-              // TOP BOX
               Card(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
@@ -58,7 +58,7 @@ class HistoryPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '4 tickets purchased',
+                              'Purchased tickets',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -76,7 +76,6 @@ class HistoryPage extends StatelessWidget {
 
               const SizedBox(height: 14),
 
-              // DATE PICKER BOX
               Card(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
@@ -118,20 +117,35 @@ class HistoryPage extends StatelessWidget {
 
               const SizedBox(height: 14),
 
-              // LIST BOX (no fixed height)
               Card(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: const [
-                      TicketItem('HUUHUG', 'Feb 1, 2025 · 02:00 PM'),
-                      TicketItem('ABC-1234', 'Feb 1, 2025 · 10:30 AM'),
-                      TicketItem('XYZ-5678', 'Feb 1, 2025 · 08:15 AM'),
-                      TicketItem('DEF-9012', 'Jan 31, 2025 · 02:45 PM'),
-                    ],
+                  child: StreamBuilder<DatabaseEvent>(
+                    stream: FirebaseDatabase.instance.ref('Kapunungan/plateNum').onValue,
+                    builder: (context, snapshot) {
+                      final items = _readHistoryItems(snapshot.data?.snapshot.value);
+
+                      if (items.isEmpty) {
+                        return const Text(
+                          'No history yet.',
+                          style: TextStyle(color: Colors.grey),
+                        );
+                      }
+
+                      return Column(
+                        children: items
+                            .map(
+                              (item) => TicketItem(
+                                item.plateNum,
+                                '${item.date} - ${item.time}',
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -143,11 +157,67 @@ class HistoryPage extends StatelessWidget {
   }
 }
 
+class _HistoryItem {
+  const _HistoryItem({
+    required this.key,
+    required this.plateNum,
+    required this.date,
+    required this.time,
+  });
+
+  final String key;
+  final String plateNum;
+  final String date;
+  final String time;
+}
+
+List<_HistoryItem> _readHistoryItems(Object? raw) {
+  if (raw is! Map) {
+    return const [];
+  }
+
+  final list = <_HistoryItem>[];
+  for (final entry in raw.entries) {
+    final key = entry.key.toString();
+    final value = entry.value;
+    if (value is! Map) {
+      continue;
+    }
+
+    final plate = value['plateNum']?.toString() ?? '';
+    final date = value['date']?.toString() ?? '';
+    final time = value['time']?.toString() ?? '';
+
+    if (plate.isEmpty) {
+      continue;
+    }
+
+    list.add(
+      _HistoryItem(
+        key: key,
+        plateNum: plate,
+        date: date,
+        time: time,
+      ),
+    );
+  }
+
+  list.sort((a, b) => _plateIndex(b.key).compareTo(_plateIndex(a.key)));
+  return list;
+}
+
+int _plateIndex(String key) {
+  if (!key.startsWith('platenum')) {
+    return 0;
+  }
+  return int.tryParse(key.substring('platenum'.length)) ?? 0;
+}
+
 class TicketItem extends StatelessWidget {
+  const TicketItem(this.code, this.date, {super.key});
+
   final String code;
   final String date;
-
-  const TicketItem(this.code, this.date, {super.key});
 
   @override
   Widget build(BuildContext context) {
