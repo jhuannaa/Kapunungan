@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "282949872801",
+    "firebase_url": "https://ticketing-system-b5d40-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "ticketing-system-b5d40",
+    "storage_bucket": "ticketing-system-b5d40.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:282949872801:android:3b95ef544061185fc7d4e0",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDpSkD3C5iSHv3UeFPigXoupzm61gPTEaU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
